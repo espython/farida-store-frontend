@@ -952,5 +952,18 @@
   "promotions": {
     "label": "Promotions",
     "goTo": "Go to promotion {index}"
+  },
+  "storePages": {
+    "linksLabel": "Shop information",
+    "about": "About us",
+    "privacy": "Privacy policy",
+    "terms": "Terms and conditions",
+    "shipping": "Shipping and delivery",
+    "returns": "Returns and refunds",
+    "faq": "FAQ",
+    "comingTitle": "This page is being prepared",
+    "comingText": "In the meantime, our team is happy to answer any question.",
+    "contact": "Contact us",
+    "updated": "Last updated {date}"
   }
 }

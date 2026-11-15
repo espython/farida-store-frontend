@@ -33,7 +33,7 @@ Production: do NOT install `local-webhooks.php`. Set `WC_WEBHOOK_SECRET` on the 
 
 `setup.sh` installs WooCommerce, Polylang, JWT Authentication for WP REST API and Paymob for WooCommerce; sets EGP / Egypt / 2 decimals / post-name permalinks; enables COD; creates English and Arabic languages and 5 sample products.
 
-It also copies Farida's own mu-plugins from `../wordpress/mu-plugins/` (hardening, account, order statuses, promotions, contact messages; see `../wordpress/README.md`), which **production WordPress needs too**.
+It also copies Farida's own mu-plugins from `../wordpress/mu-plugins/` (hardening, account, order statuses, promotions, store pages, contact messages; see `../wordpress/README.md`), which **production WordPress needs too**.
 
 ## Spike findings so far (2026-10-14)
 
@@ -62,6 +62,18 @@ Setup: `CONTACT_SHARED_SECRET` in `.env.local` (random, gitignored) and `setup.s
 | Public access | Not on `wp/v2`, no public page; admins cannot create messages by hand |
 | Flood backstop | 200 messages per hour in WordPress, on top of the storefront's 5 per visitor per 15 minutes |
 | Owner email | Not yet: comes with the mail service (W6 #231) |
+
+### Store pages checks (`spike-pages.mjs`, 2026-11-15, F5 #224, #198)
+
+Setup: `setup.sh` copies `infra/wordpress/mu-plugins/`; `docker compose --profile tools run --rm wpcli sh /seed-pages.sh` seeds sample About us, Shipping and FAQ pages in both languages (privacy, terms and returns stay unwritten, so the storefront shows "being prepared"). Run: `node spike-pages.mjs` (13/13).
+
+| Check | Result |
+|---|---|
+| `GET farida/v1/pages?lang=en\|ar` | Public, `Cache-Control: public, max-age=60`; `[{key, title, content, modified}]`, one per page |
+| Content | Classic-editor HTML after `wpautop` and `wp_kses_post` (script/style elements removed with their text first); the storefront keeps only headings, paragraphs, lists, bold and safe links |
+| Hidden | Drafts, entries without a language, unknown page keys; not on `wp/v2` |
+| Two published entries for one page and language | The last changed wins |
+| Meta defaults | Not registered: WordPress skips storing a value equal to a registered default, and the language filter needs the stored value |
 
 ### Promotions checks (`spike-content.mjs`, 2026-11-02, W7 #232)
 

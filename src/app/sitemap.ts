@@ -1,6 +1,8 @@
 import type { MetadataRoute } from "next";
 import { featuredCategories } from "@/modules/catalog";
 import { listCategories, listProducts } from "@/modules/catalog/index.server";
+import { hasContent } from "@/modules/content";
+import { listStorePages } from "@/modules/content/index.server";
 import { LOCALES } from "@/shared/kernel/Locale";
 import type { Locale } from "@/shared/kernel/Locale";
 import { absoluteUrl } from "@/shared/lib/siteUrl";
@@ -37,11 +39,28 @@ async function catalogEntries(locale: Locale): Promise<MetadataRoute.Sitemap> {
   ];
 }
 
+/** Store pages the owner has written (placeholders are noindex). */
+async function storePageEntries(locale: Locale): Promise<MetadataRoute.Sitemap> {
+  try {
+    return (await listStorePages(locale)).filter(hasContent).map((p) => ({
+      url: absoluteUrl(`/${locale}/${p.key}`),
+      lastModified: p.updatedAt ?? undefined,
+      changeFrequency: "yearly" as const,
+      priority: 0.3,
+    }));
+  } catch (err) {
+    console.error("sitemap: store pages unavailable:", err instanceof Error ? err.message : err);
+    return [];
+  }
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const pages: MetadataRoute.Sitemap = LOCALES.flatMap((locale) => [
     { url: absoluteUrl(`/${locale}`), changeFrequency: "daily", priority: 1 },
     { url: absoluteUrl(`/${locale}/contact`), changeFrequency: "yearly", priority: 0.3 },
   ]);
+  const storePages = (await Promise.all(LOCALES.map(storePageEntries))).flat();
+  pages.push(...storePages);
   try {
     const catalog = await Promise.all(LOCALES.map(catalogEntries));
     return [...pages, ...catalog.flat()];
