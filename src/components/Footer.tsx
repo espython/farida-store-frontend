@@ -6,6 +6,7 @@ import { FaFacebookF, FaInstagram, FaLinkedin, FaTwitter } from "react-icons/fa"
 import { useTranslations } from "next-intl";
 import BrandLogo from "@/shared/ui/BrandLogo";
 import PerksStrip from "@/shared/ui/PerksStrip";
+import { StorePageLinks } from "@/modules/content";
 
 const SOCIAL = [
   { label: "Facebook", icon: <FaFacebookF aria-hidden="true" /> },
@@ -22,7 +23,7 @@ const Footer = () => {
       <div className="max-w-[1280px] mx-auto px-4 md:px-8 py-10 md:py-14 flex flex-col gap-10">
         <PerksStrip />
 
-        <div className="grid gap-8 md:grid-cols-[1.2fr_1fr_1fr]">
+        <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1fr_1fr]">
           <div className="flex flex-col gap-3">
             <BrandLogo />
             <p className="text-garden-muted max-w-sm">{t("support")}</p>
@@ -58,6 +59,8 @@ const Footer = () => {
               </span>
             </a>
           </div>
+
+          <StorePageLinks />
 
           <div className="flex flex-col gap-3">
             <h2 className="font-display text-xl">{t("apps")}</h2>

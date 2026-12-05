@@ -64,7 +64,7 @@ add_filter( 'wp_mail_from', function () {
 PHP
 
 # Farida's own mu-plugins (also deployed to production): hardening (W8), order statuses (O1, O2),
-# promotions (W7), contact messages (B7), password reset (A2).
+# promotions (W7), store pages (F5), contact messages (B7), password reset (A2).
 cp /farida-mu-plugins/*.php wp-content/mu-plugins/
 # The contact route only accepts the storefront's shared secret (CONTACT_SHARED_SECRET in
 # .env.local): pass it with -e CONTACT_SHARED_SECRET=... ; --quiet so it is not echoed.
