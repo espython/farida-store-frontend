@@ -22,8 +22,8 @@ export const { GET, POST, PUT, PATCH, DELETE, OPTIONS } = defineRoute<Ctx>({
     const input = await parseJson(req, body);
     const result = validateReturnRequest(input);
     if (!result.ok) throw new AppError("invalid_return", "Check your return request", 400, result.errors);
-    const { customerId } = await verifiedCaller(req);
-    const order = await requestReturn(ctx.params.id, customerId, result.request);
+    const { customerId, locale } = await verifiedCaller(req);
+    const order = await requestReturn(ctx.params.id, customerId, result.request, { locale });
     return NextResponse.json({ order }, { headers: { "Cache-Control": "private, no-store" } });
   },
 });

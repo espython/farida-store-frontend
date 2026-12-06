@@ -69,3 +69,11 @@ describe("validation", () => {
     });
   });
 });
+
+describe("requestLocale", () => {
+  const req = (value?: string) => new Request("https://shop.test/api/shop/cart", { headers: value ? { "x-locale": value } : {} });
+  it("takes the page's language from x-locale, English when absent or unknown", async () => {
+    const { requestLocale } = await import("./bff");
+    expect([requestLocale(req("ar")), requestLocale(req("en")), requestLocale(req()), requestLocale(req("fr"))]).toEqual(["ar", "en", "en", "en"]);
+  });
+});

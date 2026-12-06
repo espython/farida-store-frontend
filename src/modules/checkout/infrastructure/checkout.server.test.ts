@@ -79,6 +79,12 @@ describe("checkout client", () => {
     expect(body.billing_address).toMatchObject({ state: "EGGZ", email: "m@x.io" });
   });
 
+  it("asks Woo for the names in the caller's language", async () => {
+    fetchMock.mockResolvedValueOnce(respond(cart())).mockResolvedValueOnce(respond(cart()));
+    await setAddress({ ...caller, locale: "ar" }, { firstName: "Mona", lastName: "Ali", address1: "1 St", address2: "", city: "Giza", state: "EGGZ", postcode: "12611", phone: "01001234567" });
+    expect(fetchMock.mock.calls.map(([url]) => new URL(url as string).searchParams.get("lang"))).toEqual(["ar", "ar"]);
+  });
+
   it("selects a rate in its package and refuses unknown rates", async () => {
     fetchMock.mockResolvedValueOnce(respond(cart())).mockResolvedValueOnce(respond(cart()));
     await selectShippingRate(caller, "flat_rate:1");

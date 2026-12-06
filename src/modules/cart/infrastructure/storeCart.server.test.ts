@@ -166,6 +166,22 @@ describe("Store API cart client", () => {
     expect(r.cart.lines.map((l) => l.product.id)).toEqual(["1", "3"]);
   });
 
+  it("asks Woo for the names in the caller's language on every call, also after a new token", async () => {
+    const langs = () => fetchMock.mock.calls.map(([url]) => new URL(url as string).searchParams.get("lang"));
+    fetchMock.mockResolvedValueOnce(respond(cart(), 200, "tok-a")).mockResolvedValueOnce(respond(cart(item(5)), 201, "tok-a"));
+    await addItem({ jwt: "j", cartToken: null, locale: "ar" }, "5", 1);
+    fetchMock.mockResolvedValueOnce(respond(cart(item(5)))).mockResolvedValueOnce(respond(cart(item(5, 2))));
+    await setQuantity({ jwt: "j", cartToken: "t", locale: "ar" }, "5", 2);
+    fetchMock.mockResolvedValueOnce(respond(cart(item(1)), 201)).mockResolvedValueOnce(respond(cart(item(1), item(3)), 201)).mockResolvedValueOnce(respond(cart(item(1), item(3))));
+    await mergeLines({ jwt: "j", cartToken: "t", locale: "ar" }, [{ productId: "1", quantity: 1 }, { productId: "3", quantity: 1 }]);
+    expect(langs()).toEqual(Array(7).fill("ar"));
+
+    fetchMock.mockClear();
+    fetchMock.mockResolvedValueOnce(respond(cart()));
+    await getCart({ jwt: "j", cartToken: "t" });
+    expect(langs()).toEqual([null]);
+  });
+
   it("reports an expired JWT as unauthenticated, not as a shop outage", async () => {
     fetchMock.mockResolvedValueOnce(respond({ code: "jwt_auth_invalid_token" }, 403));
     await expect(getCart({ jwt: "old", cartToken: "t" })).rejects.toMatchObject({ code: "unauthenticated", status: 401 });

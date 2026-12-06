@@ -38,6 +38,7 @@ async function store<T>(caller: CartCaller, path: string, body?: unknown): Promi
     path: `/wc/store/v1${path}`,
     headers,
     body,
+    query: caller.locale ? { lang: caller.locale } : undefined,
     mapError,
   });
   const cartToken = res.headers.get("cart-token") || caller.cartToken;
@@ -53,7 +54,7 @@ const view = (dto: StoreCheckoutCart, cartToken: string): CheckoutResult => ({
 // Mutations need a Cart-Token; the customer's cart hands one out on a read.
 async function withCart(caller: CartCaller) {
   const { data, cartToken } = await store<StoreCheckoutCart>(caller, "/cart");
-  return { dto: data, caller: { jwt: caller.jwt, cartToken } };
+  return { dto: data, caller: { ...caller, cartToken } };
 }
 
 export async function getCheckout(caller: CartCaller): Promise<CheckoutResult> {

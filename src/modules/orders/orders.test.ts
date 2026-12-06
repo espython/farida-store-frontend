@@ -67,7 +67,7 @@ describe("order mapping", () => {
   });
 
   it("maps a whole order: lines before coupons add up to items, phone from billing", () => {
-    const o = toOrder(wcOrder(), { "240": "retro-kettle" });
+    const o = toOrder(wcOrder(), { "240": { slug: "retro-kettle" } });
     expect(o).toMatchObject({
       id: "298",
       status: "placed",
@@ -83,6 +83,11 @@ describe("order mapping", () => {
       [null, 238000, null],
     ]);
     expect(Money.add(o.lines[0].total, o.lines[1].total)).toEqual(o.totals.items);
+  });
+
+  it("names a line as the catalog has it in the page's language, else as stored in the order", () => {
+    const o = toOrder(wcOrder(), { "240": { slug: "retro-kettle", title: "غلاية ريترو" }, "241": { slug: "mug" } });
+    expect(o.lines.map((l) => l.title)).toEqual(["غلاية ريترو", wcOrder().line_items[1].name]);
   });
 
   it("refuses another currency rather than showing wrong amounts", () => {
@@ -142,9 +147,19 @@ describe("orders client", () => {
     expect(order.lines[0].slug).toBe("retro-kettle");
     expect(sent(1).path).toBe("/wc/store/v1/products");
     expect(sent(1).params.get("include")).toBe("240,241");
+    expect(sent(1).params.get("lang")).toBe("en");
 
     fetchMock.mockResolvedValueOnce(respond(wcOrder()));
     await expect(getOrder("298", "8")).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("asks the catalog for the names in the page's language", async () => {
+    fetchMock.mockResolvedValueOnce(respond(wcOrder())).mockResolvedValueOnce(respond([{ id: 240, slug: "retro-kettle", name: "غلاية &amp; كوب" }]));
+    const order = await getOrder("298", "7", "ar");
+    expect(sent(1).params.get("lang")).toBe("ar");
+    expect(sent(1).params.get("_fields")).toBe("id,slug,name");
+    expect(order.lines[0].title).toBe("غلاية & كوب");
+    expect(order.lines[1].title).toBe(wcOrder().line_items[1].name);
   });
 
   it("treats unknown, malformed and draft orders as not found", async () => {
@@ -158,7 +173,8 @@ describe("orders client", () => {
 
   it("still shows the order when the product lookup fails (no links)", async () => {
     fetchMock.mockResolvedValueOnce(respond(wcOrder())).mockRejectedValueOnce(new Error("down"));
-    const order = await getOrder("298", "7");
+    const order = await getOrder("298", "7", "ar");
     expect(order.lines.map((l) => l.slug)).toEqual([null, null]);
+    expect(order.lines.map((l) => l.title)).toEqual(wcOrder().line_items.map((l) => l.name));
   });
 });
