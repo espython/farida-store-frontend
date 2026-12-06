@@ -4,7 +4,7 @@
  * Description: A simple, Arabic-first wp-admin for the person who enters the catalog (W4 #229): the
  *              "Product editor" role, a trimmed product screen, publish checks, and easier category and
  *              color screens.
- * Version:     1.1.0
+ * Version:     1.2.0
  *
  * Must-use plugin: copy to wp-content/mu-plugins/. Works with farida-arabic.php (the Arabic fields).
  *
@@ -14,9 +14,11 @@
  * - Publish check (every staff member, from the product screen): a product goes live only with an Arabic
  *   name, an English name, a price, a category and a photo; otherwise it is kept as a draft and an
  *   Arabic (or English) message lists what is missing.
- * - For the editor role: no product types other than simple, no shipping / linked products / advanced /
- *   attributes tabs, no tags or brands; colors are ticked in a Colors box (swatch, Arabic and English name)
- *   that sets the product's Color attribute.
+ * - For the editor role: no product types other than simple, no shipping / linked products / advanced tabs,
+ *   no tags or brands.
+ * - For the editor and shop managers (not administrators): colors are ticked in a Colors box (swatch, Arabic
+ *   and English name) that sets the product's Color attribute, instead of the attributes tab, which invites
+ *   free-text attributes the shop cannot filter on. Saving from that screen keeps only the Color attribute.
  * - Category and color screens: the Arabic name comes first, the built-in name is labelled as the English
  *   one, and colors get a color picker instead of a typed hex code.
  */
@@ -25,6 +27,12 @@ defined( 'ABSPATH' ) || exit;
 
 const FARIDA_EDITOR_ROLE         = 'farida_catalog_editor';
 const FARIDA_EDITOR_ROLE_VERSION = '1';
+
+/** Shop staff who pick colors in the Colors box (no attributes tab): the product editor and shop managers. */
+function farida_uses_colors_box() {
+	$user = wp_get_current_user();
+	return $user->exists() && array_intersect( array( FARIDA_EDITOR_ROLE, 'shop_manager' ), (array) $user->roles ) && ! current_user_can( 'manage_options' );
+}
 
 function farida_is_catalog_editor() {
 	$user = wp_get_current_user();
@@ -100,8 +108,11 @@ add_filter( 'product_type_options', function ( $options ) {
 } );
 add_filter( 'woocommerce_product_data_tabs', function ( $tabs ) {
 	if ( farida_is_catalog_editor() ) {
+		unset( $tabs['shipping'], $tabs['linked_product'], $tabs['advanced'], $tabs['variations'] );
+	}
+	if ( farida_uses_colors_box() ) {
 		// Colors come from the Colors box: the attributes tab invites free-text attributes the shop cannot filter on.
-		unset( $tabs['shipping'], $tabs['linked_product'], $tabs['advanced'], $tabs['variations'], $tabs['attribute'] );
+		unset( $tabs['attribute'] );
 	}
 	return $tabs;
 } );
@@ -118,8 +129,10 @@ add_filter( 'manage_edit-product_columns', function ( $columns ) {
 	return $columns;
 }, 20 );
 add_action( 'add_meta_boxes_product', function () {
-	if ( farida_is_catalog_editor() ) {
+	if ( farida_uses_colors_box() ) {
 		add_meta_box( 'farida-colors', farida_admin_text( 'Colors', 'الألوان' ), 'farida_colors_box', 'product', 'side', 'default' );
+	}
+	if ( farida_is_catalog_editor() ) {
 		remove_meta_box( 'product_branddiv', 'product', 'side' );
 		remove_meta_box( 'tagsdiv-product_tag', 'product', 'side' );
 		remove_meta_box( 'postcustom', 'product', 'normal' );
@@ -166,7 +179,7 @@ function farida_colors_box( $post ) {
 // The ticked colors become the product's Color attribute (WooCommerce has just read the form, without the
 // attributes tab, into the product; this runs before it is saved).
 add_action( 'woocommerce_admin_process_product_object', function ( $product ) {
-	if ( ! farida_is_catalog_editor() || ! isset( $_POST['farida_colors_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['farida_colors_nonce'] ) ), 'farida_colors' ) ) {
+	if ( ! farida_uses_colors_box() || ! isset( $_POST['farida_colors_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['farida_colors_nonce'] ) ), 'farida_colors' ) ) {
 		return;
 	}
 	$ids = array_values( array_filter( array_map( 'intval', (array) wp_unslash( $_POST['farida_colors'] ?? array() ) ), function ( $id ) {
