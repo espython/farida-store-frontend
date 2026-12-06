@@ -3,7 +3,7 @@
  * Plugin Name: Farida Arabic fields
  * Description: The Arabic catalog without a translation plugin (W4 #229): Arabic name and descriptions on
  *              products, categories and colors, served by the Store API when the storefront asks for `lang=ar`.
- * Version:     1.1.0
+ * Version:     1.3.0
  *
  * Must-use plugin: copy to wp-content/mu-plugins/. Checked by infra/woo-staging/spike-arabic.mjs.
  *
@@ -173,33 +173,54 @@ add_filter( 'posts_clauses', function ( $args, $wp_query ) {
 
 // --- Admin: products --------------------------------------------------------------------------------
 
-add_action( 'add_meta_boxes_product', function () {
-	add_meta_box( 'farida-arabic', 'العربية — Arabic', 'farida_ar_product_box', 'product', 'normal', 'high' );
+/** Admin text in the user's language: Arabic when their admin is in Arabic (also used by farida-editor.php). */
+function farida_admin_text( $en, $ar ) {
+	return 0 === strpos( get_user_locale(), 'ar' ) ? $ar : $en;
+}
+
+// The product screen is Arabic first: the Arabic name above the (English) title, the Arabic descriptions
+// above the English editor. Rendered in the form itself (not a meta box) so they sit where they are read.
+add_action( 'edit_form_top', function ( $post ) {
+	if ( 'product' !== $post->post_type ) {
+		return;
+	}
+	wp_nonce_field( 'farida_ar_product', 'farida_ar_nonce' );
+	printf(
+		'<div class="farida-ar-name"><label for="farida_ar_name">%s <span style="color:#b32d2e">*</span></label><input type="text" id="farida_ar_name" name="farida_ar_name" value="%s" dir="rtl" lang="ar" autocomplete="off" placeholder="%s"></div><label class="farida-en-label" for="title">%s <span style="color:#b32d2e">*</span></label>',
+		esc_html( farida_admin_text( 'Product name in Arabic', 'اسم المنتج بالعربية' ) ),
+		esc_attr( farida_ar_meta( 'post', $post->ID, FARIDA_AR_NAME ) ),
+		esc_attr( 'مثال: خلاط كهربائي 600 وات' ),
+		esc_html( farida_admin_text( 'Product name in English', 'اسم المنتج بالإنجليزية' ) )
+	);
 } );
 
-function farida_ar_product_box( $post ) {
-	wp_nonce_field( 'farida_ar_product', 'farida_ar_nonce' );
-	echo '<p class="description">Shown on the Arabic shop (/ar). Empty fields show the English text.</p>';
-	printf(
-		'<p><label for="farida_ar_name"><strong>Arabic name / الاسم</strong></label><br><input type="text" id="farida_ar_name" name="farida_ar_name" value="%s" class="widefat" dir="rtl" lang="ar"></p>',
-		esc_attr( farida_ar_meta( 'post', $post->ID, FARIDA_AR_NAME ) )
-	);
-	echo '<p><label for="farida_ar_short"><strong>Arabic short description / وصف مختصر</strong></label></p>';
+add_filter( 'enter_title_here', function ( $text, $post ) {
+	return 'product' === $post->post_type ? 'e.g. Electric Blender 600W' : $text;
+}, 10, 2 );
+
+add_action( 'edit_form_after_title', function ( $post ) {
+	if ( 'product' !== $post->post_type ) {
+		return;
+	}
+	echo '<div class="farida-ar-texts">';
+	printf( '<h2 class="farida-section">%s</h2>', esc_html( farida_admin_text( 'Short description in Arabic', 'وصف مختصر بالعربية' ) ) );
+	printf( '<p class="description">%s</p>', esc_html( farida_admin_text( 'One or two lines shown next to the price. The English one is further down, under "Product short description".', 'سطر أو سطران يظهران بجانب السعر. الوصف المختصر بالإنجليزية في أسفل الصفحة.' ) ) );
 	wp_editor( farida_ar_meta( 'post', $post->ID, FARIDA_AR_SHORT ), 'farida_ar_short', array(
 		'textarea_name' => 'farida_ar_short',
-		'textarea_rows' => 4,
+		'textarea_rows' => 3,
 		'media_buttons' => false,
 		'teeny'         => true,
 		'editor_class'  => 'farida-rtl',
 	) );
-	echo '<p><label for="farida_ar_description"><strong>Arabic description / الوصف</strong></label></p>';
+	printf( '<h2 class="farida-section">%s</h2>', esc_html( farida_admin_text( 'Description in Arabic', 'الوصف بالعربية' ) ) );
 	wp_editor( farida_ar_meta( 'post', $post->ID, FARIDA_AR_DESCRIPTION ), 'farida_ar_description', array(
 		'textarea_name' => 'farida_ar_description',
-		'textarea_rows' => 10,
+		'textarea_rows' => 8,
 		'media_buttons' => false,
 		'editor_class'  => 'farida-rtl',
 	) );
-}
+	printf( '</div><h2 class="farida-section">%s</h2>', esc_html( farida_admin_text( 'Description in English', 'الوصف بالإنجليزية' ) ) );
+} );
 
 // Right-to-left inside the Arabic editors.
 add_filter( 'tiny_mce_before_init', function ( $init, $editor_id ) {
@@ -209,7 +230,17 @@ add_filter( 'tiny_mce_before_init', function ( $init, $editor_id ) {
 	return $init;
 }, 10, 2 );
 add_action( 'admin_head', function () {
-	echo '<style>textarea.farida-rtl{direction:rtl}</style>';
+	echo '<style>
+		textarea.farida-rtl{direction:rtl}
+		.farida-ar-name{margin:0 0 14px}
+		.farida-ar-name label,.farida-en-label{display:block;font-size:15px;font-weight:600;margin:0 0 6px}
+		.farida-ar-name input{width:100%;font-size:1.7em;line-height:1.4;padding:6px 10px;height:auto}
+		.farida-ar-texts{margin:16px 0 4px}
+		h2.farida-section{font-size:15px;font-weight:600;padding:14px 0 6px!important;margin:0}
+		.post-type-product #title{direction:ltr;text-align:left}
+		.wp-list-table .column-farida_ar{width:16%}
+		.farida-swatch{display:inline-block;width:28px;height:28px;border-radius:4px;border:1px solid #c3c4c7;vertical-align:middle}
+	</style>';
 } );
 
 add_action( 'save_post_product', function ( $post_id ) {
@@ -235,16 +266,78 @@ function farida_ar_save( $type, $id, $key, $value ) {
 }
 
 // Product list: an "AR" column shows which products still lack an Arabic name.
+// Product list: an Arabic name column (a red dash when it is missing), next to the English name.
 add_filter( 'manage_edit-product_columns', function ( $columns ) {
-	$columns['farida_ar'] = 'AR';
-	return $columns;
+	$out = array();
+	foreach ( $columns as $key => $label ) {
+		$out[ $key ] = $label;
+		if ( 'name' === $key ) {
+			$out['farida_ar'] = farida_admin_text( 'Arabic name', 'الاسم بالعربية' );
+		}
+	}
+	return isset( $out['farida_ar'] ) ? $out : $columns + array( 'farida_ar' => farida_admin_text( 'Arabic name', 'الاسم بالعربية' ) );
 } );
 add_action( 'manage_product_posts_custom_column', function ( $column, $post_id ) {
 	if ( 'farida_ar' === $column ) {
-		echo '' !== farida_ar_meta( 'post', $post_id, FARIDA_AR_NAME )
-			? '<span title="Arabic name filled in">✓</span>'
-			: '<span title="No Arabic name yet" style="color:#b32d2e">—</span>';
+		$name = farida_ar_meta( 'post', $post_id, FARIDA_AR_NAME );
+		echo '' !== $name
+			? '<span dir="rtl" lang="ar">' . esc_html( $name ) . '</span>'
+			: '<span title="' . esc_attr( farida_admin_text( 'No Arabic name yet', 'لا يوجد اسم عربي بعد' ) ) . '" style="color:#b32d2e;font-weight:600">—</span>';
 	}
+}, 10, 2 );
+
+// Category and color lists: an Arabic name column; colors also show their swatch.
+foreach ( FARIDA_AR_TAXONOMIES as $farida_list_taxonomy ) {
+	add_filter( "manage_edit-{$farida_list_taxonomy}_columns", function ( $columns ) use ( $farida_list_taxonomy ) {
+		$out = array();
+		foreach ( $columns as $key => $label ) {
+			if ( 'pa_color' === $farida_list_taxonomy && 'description' === $key ) {
+				$out['farida_swatch'] = farida_admin_text( 'Color', 'اللون' );
+				continue; // the hex code: the swatch shows it
+			}
+			$out[ $key ] = $label;
+			if ( 'name' === $key ) {
+				$out['farida_ar'] = farida_admin_text( 'Arabic name', 'الاسم بالعربية' );
+			}
+		}
+		return $out;
+	} );
+	add_filter( "manage_{$farida_list_taxonomy}_custom_column", function ( $content, $column, $term_id ) {
+		if ( 'farida_ar' === $column ) {
+			$name = farida_ar_meta( 'term', $term_id, FARIDA_AR_NAME );
+			return '' !== $name ? '<span dir="rtl" lang="ar">' . esc_html( $name ) . '</span>' : '<span style="color:#b32d2e;font-weight:600">—</span>';
+		}
+		if ( 'farida_swatch' === $column ) {
+			$hex = trim( (string) term_description( $term_id ) );
+			$hex = preg_match( '/#[0-9A-Fa-f]{6}/', wp_strip_all_tags( $hex ), $m ) ? $m[0] : '';
+			return $hex ? '<span class="farida-swatch" style="background:' . esc_attr( $hex ) . '" title="' . esc_attr( $hex ) . '"></span>' : '—';
+		}
+		return $content;
+	}, 10, 3 );
+}
+unset( $farida_list_taxonomy );
+
+// On the product screen, an Arabic admin lists categories and colors by their Arabic name ("خلاطات — Blenders").
+add_filter( 'get_terms', function ( $terms, $taxonomies ) {
+	if ( ! is_admin() || ! function_exists( 'get_current_screen' ) || 0 !== strpos( get_user_locale(), 'ar' ) ) {
+		return $terms;
+	}
+	$screen = get_current_screen();
+	if ( ! $screen || 'post' !== $screen->base || 'product' !== $screen->post_type || ! array_intersect( (array) $taxonomies, FARIDA_AR_TAXONOMIES ) ) {
+		return $terms;
+	}
+	return array_map( function ( $term ) {
+		if ( ! $term instanceof WP_Term || ! in_array( $term->taxonomy, FARIDA_AR_TAXONOMIES, true ) ) {
+			return $term;
+		}
+		$ar = farida_ar_meta( 'term', $term->term_id, FARIDA_AR_NAME );
+		if ( '' === $ar ) {
+			return $term;
+		}
+		$shown       = clone $term; // the cached term keeps its real name
+		$shown->name = $ar . ' — ' . $term->name;
+		return $shown;
+	}, $terms );
 }, 10, 2 );
 
 // --- Admin: categories and colors -------------------------------------------------------------------
@@ -252,20 +345,22 @@ add_action( 'manage_product_posts_custom_column', function ( $column, $post_id )
 foreach ( FARIDA_AR_TAXONOMIES as $farida_taxonomy ) {
 	add_action( "{$farida_taxonomy}_add_form_fields", function () use ( $farida_taxonomy ) {
 		wp_nonce_field( 'farida_ar_term', 'farida_ar_term_nonce' );
-		echo '<div class="form-field"><label for="farida_ar_name">Arabic name / الاسم</label><input type="text" id="farida_ar_name" name="farida_ar_name" dir="rtl" lang="ar"><p>Shown on the Arabic shop (/ar).</p></div>';
+		printf( '<div class="form-field"><label for="farida_ar_name">%s</label><input type="text" id="farida_ar_name" name="farida_ar_name" dir="rtl" lang="ar"><p>%s</p></div>', esc_html( farida_admin_text( 'Arabic name', 'الاسم بالعربية' ) ), esc_html( farida_admin_text( 'Shown on the Arabic shop (/ar).', 'يظهر في المتجر العربي.' ) ) );
 		if ( 'product_cat' === $farida_taxonomy ) {
-			echo '<div class="form-field"><label for="farida_ar_description">Arabic description / الوصف</label><textarea id="farida_ar_description" name="farida_ar_description" rows="4" dir="rtl" lang="ar"></textarea></div>';
+			printf( '<div class="form-field"><label for="farida_ar_description">%s</label><textarea id="farida_ar_description" name="farida_ar_description" rows="4" dir="rtl" lang="ar"></textarea></div>', esc_html( farida_admin_text( 'Arabic description', 'الوصف بالعربية' ) ) );
 		}
 	} );
 	add_action( "{$farida_taxonomy}_edit_form_fields", function ( $term ) use ( $farida_taxonomy ) {
 		wp_nonce_field( 'farida_ar_term', 'farida_ar_term_nonce' );
 		printf(
-			'<tr class="form-field"><th scope="row"><label for="farida_ar_name">Arabic name / الاسم</label></th><td><input type="text" id="farida_ar_name" name="farida_ar_name" value="%s" dir="rtl" lang="ar"><p class="description">Shown on the Arabic shop (/ar).</p></td></tr>',
-			esc_attr( farida_ar_meta( 'term', $term->term_id, FARIDA_AR_NAME ) )
+			'<tr class="form-field"><th scope="row"><label for="farida_ar_name">%s</label></th><td><input type="text" id="farida_ar_name" name="farida_ar_name" value="%s" dir="rtl" lang="ar"><p class="description">%s</p></td></tr>',
+			esc_html( farida_admin_text( 'Arabic name', 'الاسم بالعربية' ) ),
+			esc_attr( farida_ar_meta( 'term', $term->term_id, FARIDA_AR_NAME ) ),
+			esc_html( farida_admin_text( 'Shown on the Arabic shop (/ar).', 'يظهر في المتجر العربي.' ) )
 		);
 		if ( 'product_cat' === $farida_taxonomy ) {
 			printf(
-				'<tr class="form-field"><th scope="row"><label for="farida_ar_description">Arabic description / الوصف</label></th><td><textarea id="farida_ar_description" name="farida_ar_description" rows="4" dir="rtl" lang="ar">%s</textarea></td></tr>',
+				'<tr class="form-field"><th scope="row"><label for="farida_ar_description">' . esc_html( farida_admin_text( 'Arabic description', 'الوصف بالعربية' ) ) . '</label></th><td><textarea id="farida_ar_description" name="farida_ar_description" rows="4" dir="rtl" lang="ar">%s</textarea></td></tr>',
 				esc_textarea( farida_ar_meta( 'term', $term->term_id, FARIDA_AR_DESCRIPTION ) )
 			);
 		}

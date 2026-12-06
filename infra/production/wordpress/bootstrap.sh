@@ -24,6 +24,8 @@ wp plugin install woocommerce jwt-authentication-for-wp-rest-api two-factor --ac
 # that loads Woo hits it and exits silently (status 0) without running. Clear it with Woo skipped.
 wp transient delete _wc_activation_redirect --skip-plugins=woocommerce >/dev/null 2>&1 || true
 wp language core install ar || true
+# The product editor works in Arabic (farida-editor.php): WooCommerce and Two Factor in Arabic too.
+wp language plugin install woocommerce two-factor ar || true
 wp option update woocommerce_currency EGP
 wp option update woocommerce_default_country EG
 wp option update woocommerce_price_num_decimals 2

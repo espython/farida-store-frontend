@@ -92,8 +92,9 @@ Then, in wp-admin:
 3. **Webhooks** (WooCommerce → Settings → Advanced → Webhooks), four of them: topics *Product created*, *Product updated*, *Product deleted*, *Product restored*; delivery URL `https://shop.example.com/api/revalidate`; secret = `WC_WEBHOOK_SECRET`; status Active.
 4. Store setup (W2 #227): shipping zones and rates per governorate, tax, the postcode rule.
 5. **Mail** (W6 #231): an SMTP plugin with the provider's credentials; send a password reset to yourself to check.
-6. **Catalog** (W4 #229): fill the sheets of `infra/wordpress/catalog-template/` with the photos in `images/`, copy the folder to the server, then `docker cp catalog <wordpress container>:/tmp/catalog` and, from the container's terminal, `farida-import-catalog /tmp/catalog --dry-run`, then without `--dry-run`. Single products can also be added and edited in wp-admin (the **Arabic** box under the editor).
-7. Optional: restrict `admin.example.com/wp-admin` with Cloudflare Access or an IP allow-list (the storefront only uses `/wp-json`).
+6. **Product editor account** (W4 #229): for the person who enters the catalog, from the wordpress container: `wp --allow-root user create <login> <email> --role=farida_catalog_editor --porcelain`, then `wp --allow-root user meta update <id> locale ar`. They set their password from the emailed link (needs W6) or you give them one (Users → Edit), and turn on Two Factor at first sign-in.
+7. **Catalog** (W4 #229): fill the sheets of `infra/wordpress/catalog-template/` with the photos in `images/`, copy the folder to the server, then `docker cp catalog <wordpress container>:/tmp/catalog` and, from the container's terminal, `farida-import-catalog /tmp/catalog --dry-run`, then without `--dry-run`. Single products can also be added and edited in wp-admin (the **Arabic** box under the editor).
+8. Optional: restrict `admin.example.com/wp-admin` with Cloudflare Access or an IP allow-list (the storefront only uses `/wp-json`).
 
 ## 5. Cloudflare
 
