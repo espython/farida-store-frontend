@@ -21,7 +21,7 @@ Everything is in `infra/production/docker-compose.yml`: one Coolify application 
 ## 1. Servers
 
 - Production: Contabo **Cloud VPS 20** or larger (6 vCPU, 12 GB RAM), Ubuntu 24.04, region EU (Germany) — the nearest to Egypt.
-- Staging: a smaller VPS added to the same Coolify as a remote server, or (lower budget) a second Coolify application on the production server. A separate server is safer: a staging mistake cannot take the shop down.
+- Staging: a smaller VPS added to the same Coolify as a remote server, or (lower budget) a second Coolify application on the production server. A separate server is safer: a staging mistake cannot take the shop down. **For now (2026-12)** it is the second option, see [Staging](#staging).
 
 Harden each server before installing anything:
 
@@ -74,6 +74,21 @@ Environment variables (Coolify → Environment Variables). Generate secrets with
 | `BACKUP_CRON`, `TZ` | defaults `30 1 * * *`, `Africa/Cairo` |
 
 The first deploy needs `WC_CONSUMER_KEY`/`SECRET` set to anything (e.g. `pending`) so WordPress can come up; set the real key after step 4 and redeploy.
+
+## Staging
+
+A second Coolify application in the same project (environment `staging`), from the same repository, branch and compose file, with its own secrets, volumes and domains: `https://dev-shop.<server-ip>.sslip.io` (storefront) and `https://dev-admin.<server-ip>.sslip.io` (WordPress) until the domain exists, then `dev.` / `dev-admin.` under it. It differs from production only in these variables:
+
+| Variable | Staging |
+|---|---|
+| `NEXT_PUBLIC_SITE_URL`, `WC_BASE_URL`, `WP_HOME` | the `dev-` domains |
+| `WP_ENVIRONMENT_TYPE` | `staging` |
+| `SITE_NOINDEX` | `1` (robots.txt keeps every crawler out; WordPress itself is never indexed) |
+| `DB_*`, `JWT_AUTH_SECRET_KEY`, `CONTACT_SHARED_SECRET`, `WC_WEBHOOK_SECRET`, `RESTIC_PASSWORD` | its own random values |
+| `WC_CONSUMER_KEY` / `SECRET` | its own Shop manager key (step 4) |
+| `RESTIC_REPOSITORY` | the same bucket and key, path `/staging` |
+
+Set up like production (sections 3 and 4), then fill it with sample products: `farida-import-catalog` with a sample catalog (`infra/wordpress/catalog-template/` format) and a flat-rate shipping zone for Egypt, so checkout can be tried end to end. Staging data is fake and can be reset at any time (delete the application's volumes and redeploy).
 
 ## 4. First-time WordPress setup
 
