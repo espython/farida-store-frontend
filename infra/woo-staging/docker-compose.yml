@@ -59,6 +59,7 @@ services:
       - ./create-keys.php:/create-keys.php:ro
       - ./create-webhooks.sh:/create-webhooks.sh:ro
       - ../wordpress/mu-plugins:/farida-mu-plugins:ro
+      - ../wordpress/tools:/farida-tools:ro
       - ./seed-content.sh:/seed-content.sh:ro
       - ./seed-pages.sh:/seed-pages.sh:ro
       - ./mock/.cache:/mock-cache:ro

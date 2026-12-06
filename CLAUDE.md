@@ -50,6 +50,7 @@ Next.js 13 (App Router), React 18, TypeScript, Tailwind + NextUI, framer-motion,
 ## Conventions
 
 - Every user-facing string goes in both `messages/en.json` and `messages/ar.json`. Mind RTL layout for Arabic.
+- Catalog text in Arabic is WordPress meta, served by the Store API for `lang=ar` (`farida-arabic` mu-plugin, W4 #229; no translation plugin). Every Store API catalog read passes `lang=<locale>`. Bulk catalog import: `infra/wordpress/catalog-template/` + `tools/import-catalog.php`.
 - Components using stores or hooks need `"use client"`.
 - Auth token is httpOnly; never read it from JS. WooCommerce keys and shared secrets are server-only (never `NEXT_PUBLIC_`).
 
