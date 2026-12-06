@@ -8,9 +8,11 @@ RUN curl -fsSL -o /usr/local/bin/wp https://raw.githubusercontent.com/wp-cli/bui
 
 COPY production/wordpress/php.ini /usr/local/etc/php/conf.d/farida.ini
 COPY wordpress/mu-plugins/ /usr/src/farida-mu-plugins/
+COPY wordpress/tools/ /usr/src/farida-tools/
 COPY production/wordpress/farida-entrypoint.sh /usr/local/bin/farida-entrypoint.sh
 COPY production/wordpress/bootstrap.sh /usr/local/bin/farida-bootstrap
-RUN chmod +x /usr/local/bin/farida-entrypoint.sh /usr/local/bin/farida-bootstrap
+COPY production/wordpress/import-catalog.sh /usr/local/bin/farida-import-catalog
+RUN chmod +x /usr/local/bin/farida-entrypoint.sh /usr/local/bin/farida-bootstrap /usr/local/bin/farida-import-catalog
 
 ENTRYPOINT ["farida-entrypoint.sh"]
 CMD ["apache2-foreground"]

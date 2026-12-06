@@ -92,7 +92,8 @@ Then, in wp-admin:
 3. **Webhooks** (WooCommerce → Settings → Advanced → Webhooks), four of them: topics *Product created*, *Product updated*, *Product deleted*, *Product restored*; delivery URL `https://shop.example.com/api/revalidate`; secret = `WC_WEBHOOK_SECRET`; status Active.
 4. Store setup (W2 #227): shipping zones and rates per governorate, tax, the postcode rule.
 5. **Mail** (W6 #231): an SMTP plugin with the provider's credentials; send a password reset to yourself to check.
-6. Optional: restrict `admin.example.com/wp-admin` with Cloudflare Access or an IP allow-list (the storefront only uses `/wp-json`).
+6. **Catalog** (W4 #229): fill the sheets of `infra/wordpress/catalog-template/` with the photos in `images/`, copy the folder to the server, then `docker cp catalog <wordpress container>:/tmp/catalog` and, from the container's terminal, `farida-import-catalog /tmp/catalog --dry-run`, then without `--dry-run`. Single products can also be added and edited in wp-admin (the **Arabic** box under the editor).
+7. Optional: restrict `admin.example.com/wp-admin` with Cloudflare Access or an IP allow-list (the storefront only uses `/wp-json`).
 
 ## 5. Cloudflare
 
