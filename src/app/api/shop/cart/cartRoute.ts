@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { AppError } from "@/shared/kernel/AppError";
+import { requestLocale } from "@/shared/infrastructure/bff";
 import { getSession, readSessionClaims } from "@/modules/customer/index.server";
 import { readCartToken, setCartToken, type CartCaller, type CartResult } from "@/modules/cart/index.server";
 
@@ -11,7 +12,7 @@ import { readCartToken, setCartToken, type CartCaller, type CartResult } from "@
 export function cartCaller(req: NextRequest): CartCaller & { customerId: string } {
   const claims = readSessionClaims(req);
   if (!claims) throw new AppError("unauthenticated", "Sign in to use the saved cart", 401);
-  return { jwt: claims.token, cartToken: readCartToken(req, claims.customerId), customerId: claims.customerId };
+  return { jwt: claims.token, cartToken: readCartToken(req, claims.customerId), customerId: claims.customerId, locale: requestLocale(req) };
 }
 
 /**

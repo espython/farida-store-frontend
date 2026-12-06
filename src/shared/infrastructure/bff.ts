@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ZodError, type ZodTypeAny, type z } from "zod";
+import { DEFAULT_LOCALE, isLocale, type Locale } from "@/shared/kernel/Locale";
 import { AppError, toErrorBody } from "./errorMapping";
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
@@ -58,6 +59,12 @@ function validationError(error: z.ZodError): AppError {
     400,
     error.issues.map((i) => ({ path: i.path.join("."), message: i.message }))
   );
+}
+
+/** The page's language the shop API client sends (`x-locale`, baseApi); English when absent or unknown. */
+export function requestLocale(req: Request): Locale {
+  const value = req.headers.get("x-locale");
+  return isLocale(value) ? value : DEFAULT_LOCALE;
 }
 
 export function parseQuery<S extends ZodTypeAny>(req: NextRequest, schema: S): z.infer<S> {

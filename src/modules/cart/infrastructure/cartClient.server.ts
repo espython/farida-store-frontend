@@ -1,5 +1,6 @@
 import { AppError } from "@/shared/kernel/AppError";
 import { wooFetch } from "@/shared/infrastructure/wooClient.server";
+import type { Locale } from "@/shared/kernel/Locale";
 import type { Cart } from "../domain/cart";
 import { lineKeyFor, toCart } from "./storeCartMapper";
 import type { StoreCart } from "./storeCartDto";
@@ -8,6 +9,8 @@ import type { StoreCart } from "./storeCartDto";
 export interface CartCaller {
   jwt: string;
   cartToken: string | null;
+  /** Language of the product names in Woo's answers (Store API `lang`, farida-arabic); English when absent. */
+  locale?: Locale;
 }
 
 export interface CartResult {
@@ -37,6 +40,7 @@ async function call(
     path: `/wc/store/v1/cart${path}`,
     headers,
     body: init.body,
+    query: caller.locale ? { lang: caller.locale } : undefined,
     mapError,
   });
   const cartToken = res.get("cart-token") || caller.cartToken;
@@ -49,7 +53,7 @@ async function call(
 async function withToken(caller: CartCaller): Promise<CartCaller> {
   if (caller.cartToken) return caller;
   const { cartToken } = await call(caller, "");
-  return { jwt: caller.jwt, cartToken };
+  return { ...caller, cartToken };
 }
 
 const result = ({ dto, cartToken }: { dto: StoreCart; cartToken: string }): CartResult => ({
@@ -71,7 +75,7 @@ export async function setQuantity(caller: CartCaller, productId: string, quantit
   const current = await call(caller, "");
   const key = lineKeyFor(current.dto, productId);
   if (!key) return result(current);
-  const c = { jwt: caller.jwt, cartToken: current.cartToken };
+  const c = { ...caller, cartToken: current.cartToken };
   return quantity > 0
     ? result(await call(c, "/update-item", { method: "POST", body: { key, quantity } }))
     : result(await call(c, "/remove-item", { method: "POST", body: { key } }));
@@ -106,7 +110,7 @@ export async function mergeLines(
   for (const line of lines) {
     try {
       const r = await call(c, "/add-item", { method: "POST", body: { id: Number(line.productId), quantity: line.quantity } });
-      c = { jwt: c.jwt, cartToken: r.cartToken };
+      c = { ...c, cartToken: r.cartToken };
     } catch (err) {
       if (err instanceof AppError && err.status >= 400 && err.status < 500 && err.code !== "unauthenticated") {
         skipped.push(line.productId);

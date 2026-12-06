@@ -65,12 +65,13 @@ Setup: `CONTACT_SHARED_SECRET` in `.env.local` (random, gitignored) and `setup.s
 
 ### Arabic catalog checks (`spike-arabic.mjs`, 2026-12-06, W4 #229)
 
-Setup: `setup.sh` copies `infra/wordpress/mu-plugins/` (with `farida-arabic.php`). Run: `node --env-file=.env.local spike-arabic.mjs` (13/13). Import the sample sheets: `docker compose --profile tools run --rm -v "$PWD/../wordpress/catalog-template:/catalog:ro" wpcli wp eval-file /farida-tools/import-catalog.php /catalog dry-run` (the template has no photos, so a real run lists the missing images and writes nothing; add an `images/` folder to import).
+Setup: `setup.sh` copies `infra/wordpress/mu-plugins/` (with `farida-arabic.php`). Run: `node --env-file=.env.local spike-arabic.mjs` (16/16). Import the sample sheets: `docker compose --profile tools run --rm -v "$PWD/../wordpress/catalog-template:/catalog:ro" wpcli wp eval-file /farida-tools/import-catalog.php /catalog dry-run` (the template has no photos, so a real run lists the missing images and writes nothing; add an `images/` folder to import).
 
 | Check | Result |
 |---|---|
 | Store API `lang=ar` | Products (single and lists), their categories and color terms carry the Arabic fields; `lang=en` or no `lang`: English |
 | Not filled in | English shown |
+| Cart | `/wc/store/v1/cart*` answers (the cart and every change, `/cart/items`) carry the items' Arabic names for `lang=ar`; the storefront's signed-in cart and checkout send it from the page's `x-locale` header |
 | Store API answers | `attributes` and their `terms` are objects, not arrays (the filter handles both) |
 | Search | The Store API does not use WordPress search: `ProductQuery::add_query_clauses` adds `post_title LIKE x OR sku LIKE x` on `posts_clauses`; the plugin widens exactly that condition with the Arabic name (both languages) |
 | Importer | All rows checked first, nothing written on any problem; re-run updates (categories by slug, colors by English name, products by SKU), photos uploaded once per file name; creates the Color attribute on a fresh install; `--dry-run` must be the plain word `dry-run` for `wp eval-file` (the production wrapper translates it) |

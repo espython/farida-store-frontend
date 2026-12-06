@@ -89,7 +89,7 @@ describe("order changes", () => {
 
   it("requests a return within 14 days of delivery", async () => {
     current = wc({ status: "completed", date_completed: "2026-11-01T12:00:00", date_completed_gmt: "2026-11-01T10:00:00" });
-    const order = await requestReturn("300", "7", { reason: "damaged", details: "<b>Lid</b> & handle" }, new Date("2026-11-10T00:00:00Z"));
+    const order = await requestReturn("300", "7", { reason: "damaged", details: "<b>Lid</b> & handle" }, { now: new Date("2026-11-10T00:00:00Z") });
     expect(order.status).toBe("return_requested");
     const [put, note] = writes();
     expect(put.body).toEqual({ status: "return-requested" });
@@ -99,7 +99,7 @@ describe("order changes", () => {
 
   it("refuses a return after the window, before delivery, and repeats none", async () => {
     current = wc({ status: "completed", date_completed_gmt: "2026-10-01T10:00:00" });
-    await expect(requestReturn("300", "7", { reason: "damaged", details: "" }, new Date("2026-11-10T00:00:00Z"))).rejects.toMatchObject({ code: "not_returnable", status: 409 });
+    await expect(requestReturn("300", "7", { reason: "damaged", details: "" }, { now: new Date("2026-11-10T00:00:00Z") })).rejects.toMatchObject({ code: "not_returnable", status: 409 });
     current = wc({ status: "processing" });
     await expect(requestReturn("300", "7", { reason: "damaged", details: "" })).rejects.toMatchObject({ code: "not_returnable" });
     current = wc({ status: "return-requested", date_completed_gmt: "2026-11-01T10:00:00" });

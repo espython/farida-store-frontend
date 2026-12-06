@@ -23,6 +23,8 @@ const storeCart = {
 // WordPress resolves the token to this user (verifiedCaller).
 const me = (id = 9) => respond({ id, name: "Mona", email: "m@x.io", first_name: "Mona", last_name: "Ali" });
 const isMe = (url: unknown) => String(url).includes("/wp/v2/users/me");
+// Every Store API call carries ?lang=<locale>: match on the path.
+const isCheckout = (url: unknown) => new URL(String(url)).pathname.endsWith("/checkout");
 const post = (path: string, body: unknown, headers: Record<string, string> = {}, method = "POST") =>
   new NextRequest(new URL(path, "http://localhost"), { method, headers: { cookie, ...headers }, body: JSON.stringify(body) });
 
@@ -52,12 +54,12 @@ describe("checkout routes", () => {
 
   it("places one order for a double submit with the same key", async () => {
     fetchMock.mockImplementation(async (url: string) =>
-      isMe(url) ? me() : url.endsWith("/checkout") ? respond({ order_id: 300, status: "processing", order_key: "k", payment_method: "cod" }) : respond(storeCart)
+      isMe(url) ? me() : isCheckout(url) ? respond({ order_id: 300, status: "processing", order_key: "k", payment_method: "cod" }) : respond(storeCart)
     );
     const send = () => orderRoute.POST(post("/api/shop/checkout/order", { paymentMethod: "cod", note: "hi" }, { "Idempotency-Key": "9_abcdef12" }), {});
     const [a, b] = await Promise.all([send(), send()]);
     expect([(await a.json()).orderId, (await b.json()).orderId]).toEqual(["300", "300"]);
-    expect(fetchMock.mock.calls.filter(([u]) => String(u).endsWith("/checkout"))).toHaveLength(1);
+    expect(fetchMock.mock.calls.filter(([u]) => isCheckout(u))).toHaveLength(1);
   });
 
   it("validates the address with the domain rules before calling Woo", async () => {

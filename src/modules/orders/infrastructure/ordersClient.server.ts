@@ -1,10 +1,12 @@
 import { AppError } from "@/shared/kernel/AppError";
+import { decodeEntities } from "@/shared/lib/htmlText";
+import { DEFAULT_LOCALE, type Locale } from "@/shared/kernel/Locale";
 import { wooFetch } from "@/shared/infrastructure/wooClient.server";
 import { serializedPerKey } from "@/shared/infrastructure/perKeyQueue.server";
 import { canCancel } from "../domain/cancellation";
 import { isOrderNumber, ORDERS_PER_PAGE, type Order, type OrderPage } from "../domain/Order";
 import { canRequestReturn, type ReturnRequest } from "../domain/ReturnRequest";
-import { toOrder, toOrderSummary } from "./orderMapper";
+import { toOrder, toOrderSummary, type OrderProductRefs } from "./orderMapper";
 import { cancelNote, returnNote } from "./orderNotes";
 import { isKnownWooStatus, isListedWooStatus } from "./statusMapper";
 import type { StoreProductRef, WcOrder, WcOrderListItem } from "./wcOrderDto";
@@ -46,23 +48,29 @@ export async function listOrders(customerId: string, page: number): Promise<Orde
   };
 }
 
-/** Product slugs for the order's links; a missing or failing lookup only drops links. */
-async function slugsOf(productIds: number[]): Promise<Record<string, string>> {
+/**
+ * The order's products in the catalog: slug for the links and name in `locale` (the order itself stores
+ * the English name). A missing or failing lookup only drops links and keeps the stored names.
+ */
+async function productsOf(productIds: number[], locale: Locale): Promise<OrderProductRefs> {
   const ids = productIds.filter((id, i) => id > 0 && productIds.indexOf(id) === i);
   if (!ids.length) return {};
   try {
     const { data } = await wooFetch<StoreProductRef[]>({
       path: "/wc/store/v1/products",
-      query: { include: ids.join(","), per_page: ids.length, _fields: "id,slug" },
+      query: { include: ids.join(","), per_page: ids.length, _fields: "id,slug,name", lang: locale },
       next: { revalidate: 300, tags: ["catalog"] },
     });
-    return Object.fromEntries(data.map((p) => [String(p.id), p.slug]));
+    return Object.fromEntries(
+      data.map((p) => [String(p.id), { slug: p.slug, title: p.name ? decodeEntities(p.name) : undefined }])
+    );
   } catch {
     return {};
   }
 }
 
-const withSlugs = async (data: WcOrder) => toOrder(data, await slugsOf(data.line_items.map((l) => l.product_id)));
+const withProducts = async (data: WcOrder, locale: Locale) =>
+  toOrder(data, await productsOf(data.line_items.map((l) => l.product_id), locale));
 
 /** The raw order if it is the customer's and listed; anyone else's is "not found". */
 async function readOwnOrder(orderId: string, customerId: string): Promise<WcOrder> {
@@ -79,8 +87,8 @@ async function readOwnOrder(orderId: string, customerId: string): Promise<WcOrde
 }
 
 /** One of the customer's orders; anyone else's, or a hidden one, is "not found". */
-export async function getOrder(orderId: string, customerId: string): Promise<Order> {
-  return withSlugs(await readOwnOrder(orderId, customerId));
+export async function getOrder(orderId: string, customerId: string, locale: Locale = DEFAULT_LOCALE): Promise<Order> {
+  return withProducts(await readOwnOrder(orderId, customerId), locale);
 }
 
 /** Sets the order's Woo status and leaves a private note for the shop (a failed note is only logged). */
@@ -100,24 +108,29 @@ async function changeStatus(orderId: string, status: string, note: string): Prom
 // the customer's change wins (the shop sees it in the order notes).
 
 /** Cancels one of the customer's orders if it is still cancellable; an already cancelled order is returned as is. */
-export function cancelOrder(orderId: string, customerId: string): Promise<Order> {
+export function cancelOrder(orderId: string, customerId: string, locale: Locale = DEFAULT_LOCALE): Promise<Order> {
   return serializedPerKey(`order:${orderId}`, async () => {
     const raw = await readOwnOrder(orderId, customerId);
     const order = toOrder(raw);
-    if (order.status === "cancelled") return withSlugs(raw);
+    if (order.status === "cancelled") return withProducts(raw, locale);
     // An unknown status reads as "placed" but may mean the order already left (a status the owner added).
     if (!isKnownWooStatus(raw.status) || !canCancel(order)) throw new AppError("not_cancellable", "This order can no longer be cancelled", 409);
-    return withSlugs(await changeStatus(orderId, "cancelled", cancelNote()));
+    return withProducts(await changeStatus(orderId, "cancelled", cancelNote()), locale);
   });
 }
 
 /** Asks for a return of a delivered order within the return window; a second request is returned as is. */
-export function requestReturn(orderId: string, customerId: string, request: ReturnRequest, now = new Date()): Promise<Order> {
+export function requestReturn(
+  orderId: string,
+  customerId: string,
+  request: ReturnRequest,
+  { now = new Date(), locale = DEFAULT_LOCALE }: { now?: Date; locale?: Locale } = {}
+): Promise<Order> {
   return serializedPerKey(`order:${orderId}`, async () => {
     const raw = await readOwnOrder(orderId, customerId);
     const order = toOrder(raw);
-    if (order.status === "return_requested") return withSlugs(raw);
+    if (order.status === "return_requested") return withProducts(raw, locale);
     if (!canRequestReturn(order, now)) throw new AppError("not_returnable", "This order can no longer be returned", 409);
-    return withSlugs(await changeStatus(orderId, "return-requested", returnNote(request)));
+    return withProducts(await changeStatus(orderId, "return-requested", returnNote(request)), locale);
   });
 }

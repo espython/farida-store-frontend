@@ -3,7 +3,7 @@
  * Plugin Name: Farida Arabic fields
  * Description: The Arabic catalog without a translation plugin (W4 #229): Arabic name and descriptions on
  *              products, categories and colors, served by the Store API when the storefront asks for `lang=ar`.
- * Version:     1.0.0
+ * Version:     1.1.0
  *
  * Must-use plugin: copy to wp-content/mu-plugins/. Checked by infra/woo-staging/spike-arabic.mjs.
  *
@@ -12,9 +12,11 @@
  *   products            _farida_name_ar, _farida_short_description_ar, _farida_description_ar
  *   product categories  _farida_name_ar, _farida_description_ar   (term meta)
  *   colors (pa_color)   _farida_name_ar                           (term meta; the description stays the hex code)
- * Every catalog read of the storefront carries `lang=<locale>`. With `lang=ar` the Store API answers carry the
- * Arabic text wherever it is filled in, and the English text where it is not. Product search also matches the
- * Arabic name. Not translated: WooCommerce's own emails and the product name stored in an order.
+ * Every catalog read of the storefront carries `lang=<locale>`, and so do the signed-in cart and checkout calls.
+ * With `lang=ar` the Store API answers (products, categories, color terms, the cart's items) carry the Arabic
+ * text wherever it is filled in, and the English text where it is not. Order history asks the catalog for the
+ * names the same way (the order itself keeps the English name). Product search also matches the
+ * Arabic name. Not translated: WooCommerce's own emails.
  * The importer infra/wordpress/tools/import-catalog.php fills the same keys.
  */
 
@@ -103,11 +105,27 @@ add_filter( 'rest_request_after_callbacks', function ( $response, $handler, $req
 		return $response;
 	}
 	$route = $request->get_route();
-	if ( 0 !== strpos( $route, '/wc/store/v1/products' ) ) {
+	$data  = $response->get_data();
+	if ( ! is_array( $data ) ) {
 		return $response;
 	}
-	$data = $response->get_data();
-	if ( ! is_array( $data ) ) {
+	// The customer's cart (and every cart change, which answers with the whole cart): its items carry the
+	// product id, so they get the product's Arabic name. /cart/items answers the items themselves.
+	if ( 0 === strpos( $route, '/wc/store/v1/cart' ) ) {
+		if ( preg_match( '#^/wc/store/v1/cart/items(/|$)#', $route ) ) {
+			$is_list = array_is_list( $data );
+			$items   = $is_list ? $data : array( $data );
+			update_meta_cache( 'post', array_filter( array_map( fn( $i ) => (int) farida_ar_get( $i, 'id' ), $items ) ) );
+			$items = array_map( 'farida_ar_product', $items );
+			$response->set_data( $is_list ? $items : $items[0] );
+		} elseif ( is_array( $items = farida_ar_get( $data, 'items' ) ) ) {
+			update_meta_cache( 'post', array_filter( array_map( fn( $i ) => (int) farida_ar_get( $i, 'id' ), $items ) ) );
+			farida_ar_set( $data, 'items', array_map( 'farida_ar_product', $items ) );
+			$response->set_data( $data );
+		}
+		return $response;
+	}
+	if ( 0 !== strpos( $route, '/wc/store/v1/products' ) ) {
 		return $response;
 	}
 	$is_list = array_is_list( $data );

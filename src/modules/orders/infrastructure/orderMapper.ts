@@ -38,8 +38,14 @@ export const toOrderSummary = (o: WcOrderListItem): OrderSummary => {
   };
 };
 
-/** REST order → Order; `slugs` maps product ids to slugs for the product links. */
-export const toOrder = (o: WcOrder, slugs: Record<string, string> = {}): Order => {
+/** The order's products as the catalog has them now, by product id: the link's slug and the name in the page's language. */
+export type OrderProductRefs = Record<string, { slug: string; title?: string }>;
+
+/**
+ * REST order → Order. `products` gives each line its product link and, when the catalog has one in the
+ * page's language, its current name; otherwise the line keeps the name stored in the order (English).
+ */
+export const toOrder = (o: WcOrder, products: OrderProductRefs = {}): Order => {
   egp(o);
   // Shipping address; the phone is kept on billing by Woo when shipping has none.
   const address = toAddress(o.shipping);
@@ -53,11 +59,11 @@ export const toOrder = (o: WcOrder, slugs: Record<string, string> = {}): Order =
     deliveredAt: utc(o.date_completed_gmt, o.date_completed),
     lines: o.line_items.map((l) => ({
       productId: String(l.product_id),
-      title: l.name,
+      title: products[String(l.product_id)]?.title || l.name,
       quantity: l.quantity,
       total: dec(l.subtotal ?? l.total),
       image: l.image?.src || null,
-      slug: slugs[String(l.product_id)] ?? null,
+      slug: products[String(l.product_id)]?.slug ?? null,
     })),
     address,
     note: o.customer_note ?? "",

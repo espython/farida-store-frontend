@@ -24,9 +24,19 @@ export const tagTypes = [
   "Content",
 ] as const;
 
+/** The page's language, sent to the BFF so Woo answers product names in it (cart, checkout, orders). */
+export const LOCALE_HEADER = "x-locale";
+
 const rawBaseQuery = fetchBaseQuery({
   baseUrl: SHOP_API_BASE,
   credentials: "same-origin",
+  prepareHeaders: (headers) => {
+    // <html lang> is the route's locale (app/[locale]/layout.tsx).
+    if (typeof document !== "undefined" && document.documentElement.lang) {
+      headers.set(LOCALE_HEADER, document.documentElement.lang);
+    }
+    return headers;
+  },
 });
 
 // Single place that reacts to an expired/invalid session on shop routes: clear

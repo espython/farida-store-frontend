@@ -47,4 +47,6 @@ export type WcOrderListItem = Pick<WcOrder, "id" | "status" | "currency" | "date
 export interface StoreProductRef {
   id: number;
   slug: string;
+  /** In the requested language (Store API `lang`, farida-arabic); HTML-escaped like every Store API name. */
+  name?: string;
 }

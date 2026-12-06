@@ -1,6 +1,6 @@
 // W4 #229: the Arabic catalog without a translation plugin (infra/wordpress/mu-plugins/farida-arabic.php).
 // Creates a product with Arabic fields and one without, then checks what the Store API answers for
-// lang=en and lang=ar, search in both languages, and the English fallback. Cleans up after itself.
+// lang=en and lang=ar, search in both languages, the English fallback and the cart. Cleans up after itself.
 //
 //   node --env-file=.env.local spike-arabic.mjs
 const WP = process.env.WP_URL || "http://localhost:8080";
@@ -61,6 +61,24 @@ try {
 
   const cats = await store("/products/categories", { lang: "ar" });
   check("categories answer with lang=ar", cats.status === 200 && Array.isArray(cats.json));
+
+  // The cart (the storefront's signed-in cart and checkout pass lang too). A Cart-Token stands in for the nonce.
+  const first = await fetch(`${WP}/wp-json/wc/store/v1/cart`);
+  const cartToken = first.headers.get("cart-token");
+  const cartCall = async (path, query, body) => {
+    const res = await fetch(`${WP}/wp-json/wc/store/v1/cart${path}?${new URLSearchParams(query)}`, {
+      method: body ? "POST" : "GET",
+      headers: { "Cart-Token": cartToken, "Content-Type": "application/json" },
+      body: body && JSON.stringify(body),
+    });
+    return res.json();
+  };
+  const added = await cartCall("/add-item", { lang: "ar" }, { id: translated.id, quantity: 1 });
+  check("cart change answers the Arabic name (lang=ar)", added.items?.some((i) => i.name === nameAr), JSON.stringify(added.items?.map((i) => i.name)));
+  const cartEn = await cartCall("", { lang: "en" });
+  check("cart in English (lang=en)", cartEn.items?.some((i) => i.name === `Spike kettle ${RUN}`));
+  const items = await cartCall("/items", { lang: "ar" });
+  check("cart items list in Arabic", Array.isArray(items) && items.some((i) => i.name === nameAr));
 } finally {
   await admin(`/products/${translated.id}?force=true`, "DELETE");
   await admin(`/products/${plain.id}?force=true`, "DELETE");

@@ -11,8 +11,8 @@ type Ctx = { params: { id: string } };
 export const { GET, POST, PUT, PATCH, DELETE, OPTIONS } = defineRoute<Ctx>({
   GET: async (req, ctx) => {
     if (!isOrderNumber(ctx.params.id)) throw new AppError("not_found", "Not found", 404);
-    const { customerId } = await verifiedCaller(req);
-    const order = await getOrder(ctx.params.id, customerId);
+    const { customerId, locale } = await verifiedCaller(req);
+    const order = await getOrder(ctx.params.id, customerId, locale);
     return NextResponse.json({ order }, { headers: { "Cache-Control": "private, no-store" } });
   },
 });
