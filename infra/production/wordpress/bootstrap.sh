@@ -18,8 +18,11 @@ if ! wp core is-installed 2>/dev/null; then
 fi
 
 wp rewrite structure '/%postname%/'
-wp plugin install woocommerce jwt-authentication-for-wp-rest-api two-factor --activate
 wp plugin delete akismet hello 2>/dev/null || true
+wp plugin install woocommerce jwt-authentication-for-wp-rest-api two-factor --activate
+# Activating WooCommerce queues a one-time redirect to its setup wizard; the next wp-cli command
+# that loads Woo hits it and exits silently (status 0) without running. Clear it with Woo skipped.
+wp transient delete _wc_activation_redirect --skip-plugins=woocommerce >/dev/null 2>&1 || true
 wp language core install ar || true
 wp option update woocommerce_currency EGP
 wp option update woocommerce_default_country EG
