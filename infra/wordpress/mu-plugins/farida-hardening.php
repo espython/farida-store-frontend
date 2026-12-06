@@ -3,7 +3,7 @@
  * Plugin Name: Farida hardening
  * Description: Closes what the headless storefront does not need (W8 #233): user lookups, login-name leaks,
  *              XML-RPC, application passwords, and unlimited password guessing.
- * Version:     2.0.0
+ * Version:     2.1.0
  *
  * Must-use plugin: copy to wp-content/mu-plugins/. No settings. Checked by
  * infra/woo-staging/spike-hardening.mjs.
@@ -16,6 +16,11 @@
  *   (wp-login, the JWT token route) until the 15 minutes are over. Per account, not per IP: the storefront
  *   signs everyone in from one server address. Someone could lock a customer out for 15 minutes on purpose;
  *   the storefront also limits per visitor, which makes that slow.
+ * - Storefront key scope: the REST key of the `farida-storefront` user (Shop manager) reaches only what the
+ *   storefront calls: customers, orders and their notes, product reviews, the wc-farida/farida routes and
+ *   the Store API. Everything else (WooCommerce settings, payment gateways, shipping, products, coupons,
+ *   webhooks, system status) answers 403, so a leaked key cannot reconfigure the shop. The local docker
+ *   WordPress (environment type `local`) is exempt: its test scripts set up data with that key.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -65,6 +70,42 @@ add_filter( 'wp_headers', function ( $headers ) {
 	return $headers;
 } );
 add_filter( 'wp_is_application_passwords_available', '__return_false' );
+
+// --- Storefront key scope ----------------------------------------------------------------------------
+
+const FARIDA_STOREFRONT_USER = 'farida-storefront';
+
+/** The REST routes the storefront's key may use (the `auth: "keys"` calls in src/modules/<name>/infrastructure). */
+function farida_storefront_route_allowed( $route ) {
+	$allowed = array(
+		'#^/wc/v3/customers(/\d+)?$#',
+		'#^/wc/v3/orders(/\d+)?(/notes(/\d+)?)?$#',
+		'#^/wc/v3/products/reviews(/\d+)?$#',
+		'#^/wc-farida/v1/#',
+		'#^/farida/v1/#',
+		'#^/wc/store/v1/#',
+	);
+	foreach ( $allowed as $pattern ) {
+		if ( preg_match( $pattern, $route ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+add_filter( 'rest_pre_dispatch', function ( $result, $server, $request ) {
+	if ( null !== $result || 'local' === wp_get_environment_type() ) {
+		return $result;
+	}
+	$user = wp_get_current_user();
+	if ( ! $user->exists() || FARIDA_STOREFRONT_USER !== $user->user_login ) {
+		return $result;
+	}
+	if ( farida_storefront_route_allowed( untrailingslashit( $request->get_route() ) ) ) {
+		return $result;
+	}
+	return new WP_Error( 'farida_storefront_scope', 'This key may not use this endpoint.', array( 'status' => 403 ) );
+}, 10, 3 );
 
 // --- Login limit -------------------------------------------------------------------------------------
 

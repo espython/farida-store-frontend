@@ -31,6 +31,8 @@ services:
       WORDPRESS_CONFIG_EXTRA: |
         define('JWT_AUTH_SECRET_KEY', 'local-spike-only-secret');
         define('JWT_AUTH_CORS_ENABLE', true);
+        // Local: the test scripts set up data with the storefront key, so its scope rule (farida-hardening) is off.
+        define('WP_ENVIRONMENT_TYPE', 'local');
     volumes:
       - wp:/var/www/html
 
