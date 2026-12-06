@@ -39,7 +39,9 @@ Harden each server before installing anything:
 
 ## 3. The application
 
-New Resource → Docker Compose → this repository, branch `main` (staging: the branch you test), **Docker Compose location** `/infra/production/docker-compose.yml`.
+New Resource → Docker Compose → this repository, branch `main` (staging: the branch you test), **Base Directory** `/infra/production` and **Docker Compose location** `/docker-compose.yml`. Coolify runs Compose from the base directory, and the file's build contexts (`../..`, `..`) are relative to its own folder; with the base directory left at `/` the deployment stops with "build context is outside the repository".
+
+Before the domain exists, `https://shop.<server-ip>.sslip.io` and `https://admin.<server-ip>.sslip.io` work as the two domains (Let's Encrypt issues certificates for them). Switching to the real domain later means changing the domains, `NEXT_PUBLIC_SITE_URL`, `WC_BASE_URL`, `WP_HOME`, the webhook URLs and the WordPress `home`/`siteurl` options (`wp search-replace`), then redeploying.
 
 Domains (in the resource's service settings):
 
