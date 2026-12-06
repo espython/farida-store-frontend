@@ -63,6 +63,10 @@ Setup: `CONTACT_SHARED_SECRET` in `.env.local` (random, gitignored) and `setup.s
 | Flood backstop | 200 messages per hour in WordPress, on top of the storefront's 5 per visitor per 15 minutes |
 | Owner email | Not yet: comes with the mail service (W6 #231) |
 
+### Contact details checks (`spike-store-info.mjs`, 2026-12-06)
+
+Run: `node spike-store-info.mjs` (9/9): public route, one-minute cache, every field, both languages, https social links, no writes. Browser run on the admin screen: a shop manager edits it (options.php asks for `manage_options` unless `option_page_capability_farida_store_info` says otherwise); a phone, email (`a@b`: the browser's own email check lets it through, WordPress's `is_email` does not), map and social links that fail the checks are refused one by one with a reason, the rest of the same submit is saved; the product editor gets 403 and has no menu entry. Storefront: footer phone/WhatsApp/email and social icons, contact page address, hours, map and "open in Google Maps", only what is filled in; the old hard-coded numbers are gone.
+
 ### Arabic catalog checks (`spike-arabic.mjs`, 2026-12-06, W4 #229)
 
 Setup: `setup.sh` copies `infra/wordpress/mu-plugins/` (with `farida-arabic.php`). Run: `node --env-file=.env.local spike-arabic.mjs` (16/16). Import the sample sheets: `docker compose --profile tools run --rm -v "$PWD/../wordpress/catalog-template:/catalog:ro" wpcli wp eval-file /farida-tools/import-catalog.php /catalog dry-run` (the template has no photos, so a real run lists the missing images and writes nothing; add an `images/` folder to import).
