@@ -28,6 +28,8 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       # Behind Cloudflare: cf-connecting-ip (only with the origin firewalled to Cloudflare).
       CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
+      # Staging and other non-public copies: 1 = robots.txt keeps every crawler out.
+      SITE_NOINDEX: ${SITE_NOINDEX:-}
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
       interval: 30s
