@@ -42,6 +42,8 @@ export const WOO_ALLOWLIST: readonly AllowedWooRoute[] = [
   { method: "GET", pattern: /^\/farida\/v1\/promos$/ },
   // Store pages (F5): About us and the legal pages, the farida-pages mu-plugin's public list.
   { method: "GET", pattern: /^\/farida\/v1\/pages$/ },
+  // Contact details: the farida-store-info mu-plugin's public phone, email, address, hours, map and social links.
+  { method: "GET", pattern: /^\/farida\/v1\/contact-info$/ },
   // Contact form (B7): the farida-contact mu-plugin, with the shared secret.
   { method: "POST", pattern: /^\/farida\/v1\/contact$/ },
   // Password reset (A2): the farida-account mu-plugin, with the server keys.

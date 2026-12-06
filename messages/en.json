@@ -280,8 +280,6 @@
     "cod": "Cash on delivery",
     "help": "We are always here to help you",
     "support": " Reach out to us through any of these support channels",
-    "email": "email support",
-    "phone": "phone support",
     "copyrights": "  © 2024 farida store. All Rights Reserved"
   },
   "google": {
@@ -469,14 +467,6 @@
   },
   "contactPage": {
     "title": "Contact us",
-    "branches": {
-      "title": "Visit us",
-      "city_state": "Cairo, Egypt",
-      "times1": "Sun–Thu: 9:00–20:00",
-      "times2": "Fri–Sat: 11:00–15:00",
-      "map": "Map of our store",
-      "call": "Call"
-    },
     "form": {
       "title": "Do you have a complaint or inquiry?",
       "subTitle": "Write to us or give us a call and we'll help.",
@@ -965,5 +955,19 @@
     "comingText": "In the meantime, our team is happy to answer any question.",
     "contact": "Contact us",
     "updated": "Last updated {date}"
+  },
+  "contactDetails": {
+    "phone": "Phone",
+    "whatsapp": "WhatsApp",
+    "email": "Email",
+    "call": "Call",
+    "chat": "Chat on WhatsApp",
+    "address": "Address",
+    "hours": "Opening hours",
+    "map": "Map of our store",
+    "openMap": "Open in Google Maps",
+    "visitTitle": "Visit us",
+    "reachTitle": "Get in touch",
+    "social": "Follow us"
   }
 }
