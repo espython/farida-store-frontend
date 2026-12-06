@@ -4,7 +4,7 @@
  * Description: A simple, Arabic-first wp-admin for the person who enters the catalog (W4 #229): the
  *              "Product editor" role, a trimmed product screen, publish checks, and easier category and
  *              color screens.
- * Version:     1.0.0
+ * Version:     1.1.0
  *
  * Must-use plugin: copy to wp-content/mu-plugins/. Works with farida-arabic.php (the Arabic fields).
  *
@@ -14,8 +14,9 @@
  * - Publish check (every staff member, from the product screen): a product goes live only with an Arabic
  *   name, an English name, a price, a category and a photo; otherwise it is kept as a draft and an
  *   Arabic (or English) message lists what is missing.
- * - For the editor role: no product types other than simple, no shipping / linked products / advanced tabs,
- *   no tags.
+ * - For the editor role: no product types other than simple, no shipping / linked products / advanced /
+ *   attributes tabs, no tags or brands; colors are ticked in a Colors box (swatch, Arabic and English name)
+ *   that sets the product's Color attribute.
  * - Category and color screens: the Arabic name comes first, the built-in name is labelled as the English
  *   one, and colors get a color picker instead of a typed hex code.
  */
@@ -80,7 +81,7 @@ add_action( 'wp_dashboard_setup', function () {
 	remove_meta_box( 'dashboard_activity', 'dashboard', 'normal' );
 	wp_add_dashboard_widget( 'farida_editor_start', 'ابدأ من هنا', function () {
 		printf(
-			'<p style="font-size:15px"><a class="button button-primary button-hero" href="%s">إضافة منتج جديد</a></p><ul style="font-size:14px;list-style:disc;margin-inline-start:20px"><li><a href="%s">كل المنتجات</a></li><li><a href="%s">الأقسام</a></li><li><a href="%s">الألوان</a></li></ul>',
+			'<p style="font-size:15px"><a class="button button-primary button-hero" href="%s">إضافة منتج جديد</a></p><ul style="font-size:14px;list-style:disc;margin-inline-start:20px"><li><a href="%s">كل المنتجات</a></li><li><a href="%s">التصنيفات</a></li><li><a href="%s">الألوان</a></li></ul>',
 			esc_url( admin_url( 'post-new.php?post_type=product' ) ),
 			esc_url( admin_url( 'edit.php?post_type=product' ) ),
 			esc_url( admin_url( 'edit-tags.php?taxonomy=product_cat&post_type=product' ) ),
@@ -99,7 +100,8 @@ add_filter( 'product_type_options', function ( $options ) {
 } );
 add_filter( 'woocommerce_product_data_tabs', function ( $tabs ) {
 	if ( farida_is_catalog_editor() ) {
-		unset( $tabs['shipping'], $tabs['linked_product'], $tabs['advanced'], $tabs['variations'] );
+		// Colors come from the Colors box: the attributes tab invites free-text attributes the shop cannot filter on.
+		unset( $tabs['shipping'], $tabs['linked_product'], $tabs['advanced'], $tabs['variations'], $tabs['attribute'] );
 	}
 	return $tabs;
 } );
@@ -117,12 +119,72 @@ add_filter( 'manage_edit-product_columns', function ( $columns ) {
 }, 20 );
 add_action( 'add_meta_boxes_product', function () {
 	if ( farida_is_catalog_editor() ) {
+		add_meta_box( 'farida-colors', farida_admin_text( 'Colors', 'الألوان' ), 'farida_colors_box', 'product', 'side', 'default' );
 		remove_meta_box( 'product_branddiv', 'product', 'side' );
 		remove_meta_box( 'tagsdiv-product_tag', 'product', 'side' );
 		remove_meta_box( 'postcustom', 'product', 'normal' );
 		remove_meta_box( 'slugdiv', 'product', 'normal' );
 	}
 }, 99 );
+
+/** The editor's Colors box: one checkbox per shop color, with its swatch and both names. */
+function farida_colors_box( $post ) {
+	wp_nonce_field( 'farida_colors', 'farida_colors_nonce' );
+	$product = wc_get_product( $post->ID );
+	$current = array();
+	if ( $product && ( $attr = $product->get_attributes()['pa_color'] ?? null ) instanceof WC_Product_Attribute ) {
+		$current = array_map( 'intval', $attr->get_options() );
+	}
+	$ids = taxonomy_exists( 'pa_color' ) ? get_terms( array( 'taxonomy' => 'pa_color', 'hide_empty' => false, 'fields' => 'ids' ) ) : array();
+	if ( ! $ids || is_wp_error( $ids ) ) {
+		printf( '<p>%s</p>', esc_html( farida_admin_text( 'No colors yet.', 'لا توجد ألوان بعد.' ) ) );
+	}
+	echo '<ul style="margin:0">';
+	foreach ( (array) $ids as $id ) {
+		$term = get_term( (int) $id );
+		if ( ! $term instanceof WP_Term ) {
+			continue;
+		}
+		$hex = preg_match( '/#[0-9A-Fa-f]{6}/', (string) $term->description, $m ) ? $m[0] : '#ffffff';
+		$ar  = farida_ar_meta( 'term', $term->term_id, FARIDA_AR_NAME );
+		printf(
+			'<li><label style="display:flex;align-items:center;gap:8px;padding:3px 0"><input type="checkbox" name="farida_colors[]" value="%d"%s><span class="farida-swatch" style="background:%s;width:20px;height:20px"></span>%s</label></li>',
+			(int) $term->term_id,
+			checked( in_array( (int) $term->term_id, $current, true ), true, false ),
+			esc_attr( $hex ),
+			esc_html( '' !== $ar ? $ar . ' — ' . $term->name : $term->name )
+		);
+	}
+	echo '</ul>';
+	printf(
+		'<p><a href="%s" target="_blank" rel="noopener">%s</a></p>',
+		esc_url( admin_url( 'edit-tags.php?taxonomy=pa_color&post_type=product' ) ),
+		esc_html( farida_admin_text( '+ Add a new color', '+ إضافة لون جديد' ) )
+	);
+}
+
+// The ticked colors become the product's Color attribute (WooCommerce has just read the form, without the
+// attributes tab, into the product; this runs before it is saved).
+add_action( 'woocommerce_admin_process_product_object', function ( $product ) {
+	if ( ! farida_is_catalog_editor() || ! isset( $_POST['farida_colors_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['farida_colors_nonce'] ) ), 'farida_colors' ) ) {
+		return;
+	}
+	$ids = array_values( array_filter( array_map( 'intval', (array) wp_unslash( $_POST['farida_colors'] ?? array() ) ), function ( $id ) {
+		$term = get_term( $id );
+		return $term instanceof WP_Term && 'pa_color' === $term->taxonomy;
+	} ) );
+	$attributes = array_filter( $product->get_attributes(), fn( $a, $key ) => 'pa_color' !== $key, ARRAY_FILTER_USE_BOTH );
+	if ( $ids ) {
+		$color = new WC_Product_Attribute();
+		$color->set_id( wc_attribute_taxonomy_id_by_name( 'pa_color' ) );
+		$color->set_name( 'pa_color' );
+		$color->set_options( $ids );
+		$color->set_visible( true );
+		$color->set_variation( false );
+		$attributes['pa_color'] = $color;
+	}
+	$product->set_attributes( $attributes );
+} );
 
 // --- Publish check -----------------------------------------------------------------------------------
 
@@ -141,7 +203,7 @@ function farida_publish_gaps( $post_id ) {
 	$uncategorized = (int) get_option( 'default_product_cat' );
 	$categories    = array_diff( wp_get_post_terms( $post_id, 'product_cat', array( 'fields' => 'ids' ) ), array( $uncategorized ) );
 	if ( ! $categories ) {
-		$gaps[] = farida_admin_text( 'a category', 'القسم' );
+		$gaps[] = farida_admin_text( 'a category (Product categories box)', 'التصنيف (مربع «تصنيفات المنتج»)' );
 	}
 	if ( ! get_post_thumbnail_id( $post_id ) ) {
 		$gaps[] = farida_admin_text( 'the product photo', 'صورة المنتج' );
